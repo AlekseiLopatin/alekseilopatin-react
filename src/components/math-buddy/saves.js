@@ -75,18 +75,22 @@ import engine from './engine';
     if(b==null)return null;
     requireValid(b && integer(b.number) && b.number>0 && Object.hasOwn(engine.topics,b.topic));
     requireValid(['easy','medium','hard','impossible'].includes(b.difficulty)&&['written','choice'].includes(b.format));
-    requireValid(['solve','review','awarded'].includes(b.phase)&&integer(b.index,4));
-    requireValid(Array.isArray(b.questions)&&b.questions.length===5);
+    requireValid(['solve','review','awarded'].includes(b.phase)&&integer(b.index,9));
+    requireValid(Array.isArray(b.questions)&&[5,10].includes(b.questions.length));
+    const count=b.questions.length;requireValid(b.index<count);
     const questions=b.questions.map(question);requireValid(questions.every(q=>q.topic===b.topic));
-    requireValid(Array.isArray(b.revealed)&&b.revealed.length===5&&b.revealed.every(v=>typeof v==='boolean'));
+    requireValid(Array.isArray(b.revealed)&&b.revealed.length===count&&b.revealed.every(v=>typeof v==='boolean'));
     requireValid(b.phase!=='solve'||b.revealed.every(v=>!v));
     requireValid(b.leader===null||(integer(b.leader,29)&&(b.phase==='awarded'||roster[b.leader].present)));
     requireValid(Array.isArray(b.results)&&b.results.length===30);
-    const results=b.results.map((row,i)=>{requireValid(Array.isArray(row)&&row.length===5);const present=b.phase==='awarded'?row[0]!=='absent':roster[i].present;requireValid(row.every(s=>present?['unmarked','correct','attempt','none'].includes(s):s==='absent'));return [...row];});
+    const results=b.results.map((row,i)=>{requireValid(Array.isArray(row)&&row.length===count);const present=b.phase==='awarded'?row[0]!=='absent':roster[i].present;requireValid(row.every(s=>present?['unmarked','correct','attempt','none'].includes(s):s==='absent'));return [...row];});
     requireValid(Array.isArray(b.checkers)&&b.checkers.length===30&&b.checkers.every((n,i)=>n===null||(integer(n,29)&&n!==i&&results[n][0]!=='absent'&&results[i][0]!=='absent')));
-    requireValid(b.gains===null||(Array.isArray(b.gains)&&b.gains.length===30&&b.gains.every(n=>integer(n,100))));
-    requireValid(b.phase!=='awarded'||(b.gains!==null&&b.revealed.every(Boolean)&&results.every(row=>row.every(s=>s!=='unmarked'))));
-    return {number:b.number,topic:b.topic,difficulty:b.difficulty,format:b.format,phase:b.phase,index:b.index,questions,revealed:[...b.revealed],leader:b.leader,results,checkers:[...b.checkers],gains:b.gains?[...b.gains]:null};
+    requireValid(b.gains===null||(Array.isArray(b.gains)&&b.gains.length===30&&b.gains.every(n=>integer(n,1000))));
+    requireValid(b.awardMode===undefined||['manual','detailed'].includes(b.awardMode));
+    requireValid(b.phase!=='awarded'||(b.gains!==null&&(b.awardMode==='manual'||(b.revealed.every(Boolean)&&results.every(row=>row.every(s=>s!=='unmarked'))))));
+    const manualXP=b.manualXP||Array(30).fill('');
+    requireValid(Array.isArray(manualXP)&&manualXP.length===30&&manualXP.every(v=>typeof v==='string'&&v.length<=32));
+    return {manualXP:[...manualXP],...(b.awardMode?{awardMode:b.awardMode}:{}),number:b.number,topic:b.topic,difficulty:b.difficulty,format:b.format,phase:b.phase,index:b.index,questions,revealed:[...b.revealed],leader:b.leader,results,checkers:[...b.checkers],gains:b.gains?[...b.gains]:null};
   }
   function validate(value){
     requireValid(value&&[1,2].includes(value.version)&&integer(value.active,2)&&Array.isArray(value.classes)&&value.classes.length===3);
@@ -94,12 +98,15 @@ import engine from './engine';
       requireValid(text(c.name,100));
       const result={name:c.name,...snapshot(c),undo:c.undo?snapshot(c.undo):null};
       requireValid(!result.undo||result.undo.round.phase==='review');
+      if(c.batchCounter!==undefined){requireValid(integer(c.batchCounter));result.batchCounter=c.batchCounter;}
+      if(c.talking!==undefined){requireValid(typeof c.talking==='boolean');result.talking=c.talking;}
+      if(c.awardHistory!==undefined){requireValid(Array.isArray(c.awardHistory)&&c.awardHistory.length<=100);result.awardHistory=c.awardHistory.map(h=>{requireValid(h&&integer(h.round)&&h.round>0&&['manual','detailed'].includes(h.mode)&&typeof h.undone==='boolean'&&Array.isArray(h.gains)&&h.gains.length===30&&h.gains.every(n=>integer(n,1000)));return {round:h.round,mode:h.mode,undone:h.undone,gains:[...h.gains]};});}
       if(c.mode!==undefined){requireValid(['single','batch'].includes(c.mode));result.mode=c.mode;}
       if(c.skills!==undefined)result.skills=skills(c.skills);
       if(c.batch){result.batch=batch(c.batch,result.students);if(result.batch.phase!=='awarded')result.mode='batch';}
       if(c.batchUndo){
         const roster=students(c.batchUndo.students),previous=batch(c.batchUndo.batch,roster);
-        requireValid(previous&&previous.phase==='review');
+        requireValid(previous&&['solve','review'].includes(previous.phase));
         result.batchUndo={students:roster,batch:previous,skills:skills(c.batchUndo.skills)};
       }
       return result;

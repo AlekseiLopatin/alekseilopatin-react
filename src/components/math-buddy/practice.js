@@ -1,3 +1,4 @@
+import * as conversions from './conversions';
 
   'use strict';
   const topics = {
@@ -45,12 +46,7 @@
       return q(`Fill in <, > or =: ${left} □ ${decimal(b,2)}`, symbol,
         `Write both numbers in hundredths: ${a} and ${b}. Since ${a} ${symbol} ${b}, ${left} ${symbol} ${decimal(b,2)}. Trailing zeros do not change a decimal’s value.`, {a,b});
     }
-    if (topic === 'decimal-convert') {
-      const d = pick(level ? [4,5,8,20,25,40,50] : [2,4,5,10]), n = int(1,d-1);
-      const p = d === 8 || d === 40 ? 3 : 2, factor = 10**p/d;
-      return q(`Write ${n}/${d} as a decimal.`, decimal(n*factor,p),
-        `Make the denominator ${10**p}: multiply both parts by ${factor}. ${n}/${d} = ${n*factor}/${10**p} = ${decimal(n*factor,p)}.`, {n,d});
-    }
+    if (topic === 'decimal-convert') return conversions.createQuestion(topic,difficulty,random);
     if (topic === 'decimal-story') {
       const price = int(11,99)*5, quantity = int(2,level ? 6 : 3), total = price*quantity;
       const payment = (Math.floor(total/1000)+1)*1000;

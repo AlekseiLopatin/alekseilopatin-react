@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import engine from './engine';
 import heroes from './heroes';
 import saves from './saves';
-test('level boundaries and all nine unlocks',()=>{
+test('level boundaries and all unlocks',()=>{
   assert.equal(heroes.level(0),1);assert.equal(heroes.level(99),1);assert.equal(heroes.level(100),2);assert.equal(heroes.level(1050),11);
-  assert.equal(heroes.items.length,9);
+  assert.equal(heroes.items.length,15);
   for(const item of heroes.items){
     const a={...heroes.defaultAppearance(0),[item.slot]:item.id};
     assert.equal(heroes.sanitize(a,(item.level-1)*100-1)[item.slot],null);

@@ -2,12 +2,12 @@ import { describe, it, expect } from 'vitest';
 import engine from './engine';
 import saves from './saves';
 import { createBatch, awardBatch, undoBatch, ready, recommendations } from './rounds';
-const prepare = () => { const s=engine.createState(), c=s.classes[0]; c.batch=createBatch(c.students,'fraction-mixed','hard'); return {s,c}; };
+const prepare = () => { const s=engine.createState(), c=s.classes[0]; c.batch=createBatch(c.students,'fraction-mixed','hard','written',1,5); return {s,c}; };
 const complete = c => { c.batch.phase='review'; c.batch.revealed.fill(true); c.batch.results.forEach(row=>row.fill('correct')); };
 describe('five-question classroom transactions',()=>{
   it('starts unmarked, excludes absentees, and rotates checkers without self-checks',()=>{
     const {c}=prepare(); c.students[1].present=false;
-    const a=createBatch(c.students,'mul','hard','written',1),b=createBatch(c.students,'mul','hard','written',2);
+    const a=createBatch(c.students,'mul','hard','written',1,5),b=createBatch(c.students,'mul','hard','written',2,5);
     expect(a.results[0]).toEqual(Array(5).fill('unmarked'));expect(a.results[1]).toEqual(Array(5).fill('absent'));
     expect(a.checkers[1]).toBe(null);expect(new Set(a.checkers.filter(n=>n!==null)).size).toBe(29);
     a.checkers.forEach((n,i)=>{if(n!==null)expect(n).not.toBe(i);});expect(a.checkers[0]).not.toBe(b.checkers[0]);

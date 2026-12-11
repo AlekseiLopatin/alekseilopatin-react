@@ -1,14 +1,16 @@
 import engine from './engine';
 import heroes from './heroes';
 import { withChoices } from './curriculum';
+import * as conversions from './conversions';
 
 export const statuses = ['unmarked', 'correct', 'attempt', 'none'];
-export function createBatch(students, topic, difficulty, format = 'written', number = 1) {
+export function createBatch(students, topic, difficulty, format = 'written', number = 1, count = 10) {
+  if (![5,10].includes(count)) throw new Error('Invalid batch size');
   const questions = [], seen = new Set();
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < count; i++) {
     let q;
     for (let tries = 0; tries < 30; tries++) {
-      q = engine.createQuestion(topic, difficulty);
+      q = topic === 'conversion-mixed' ? conversions.createQuestion(topic,difficulty,Math.random,i%2?'reverse':'forward') : engine.createQuestion(topic, difficulty);
       const key = JSON.stringify(q);
       if (!seen.has(key)) { seen.add(key); break; }
     }
@@ -20,8 +22,8 @@ export function createBatch(students, topic, difficulty, format = 'written', num
   const checkers = students.map(() => null);
   if (offset) present.forEach((id, i) => { checkers[id] = present[(i + offset) % present.length]; });
   return { number, topic, difficulty, format, questions, phase: 'solve', index: 0,
-    revealed: [false, false, false, false, false], leader: null, checkers,
-    results: students.map(s => Array(5).fill(s.present ? 'unmarked' : 'absent')), gains: null };
+    revealed: Array(count).fill(false), manualXP: Array(30).fill(''), leader: null, checkers,
+    results: students.map(s => Array(count).fill(s.present ? 'unmarked' : 'absent')), gains: null };
 }
 export function ready(batch) {
   return batch?.phase === 'review' && batch.revealed.every(Boolean) && batch.results.every(row => row.every(s => s !== 'unmarked'));
@@ -44,13 +46,14 @@ export function awardBatch(group) {
     });
     return value;
   });
-  b.phase = 'awarded'; return true;
+  b.awardMode = 'detailed'; recordAward(group); b.phase = 'awarded'; return true;
 }
 export function undoBatch(group) {
   if (!group.batchUndo) return false;
   const old = group.batchUndo;
   old.students.forEach((s, i) => { s.appearance = heroes.sanitize(group.students[i].appearance, s.xp, i); });
   group.students = old.students; group.batch = old.batch; group.skills = old.skills;
+  if (group.awardHistory?.length) group.awardHistory.at(-1).undone = true;
   group.batchUndo = null; return true;
 }
 export function recommendations(group) {
@@ -58,4 +61,37 @@ export function recommendations(group) {
     const totals = rows.reduce((a, r) => ({ correct: a.correct + r.correct, total: a.total + r.correct + r.attempt + r.none }), { correct: 0, total: 0 });
     return { topic, ...totals };
   }).filter(r => r.total > 0).sort((a, b) => a.correct / a.total - b.correct / b.total);
+}
+
+export const MAX_MANUAL_XP = 1000;
+export function abortBatch(group) {
+  if (!group.batch || group.batch.phase === 'awarded') return false;
+  group.batchCounter = Math.max(group.batchCounter || 0, group.batch.number);
+  group.batch = null;
+  group.batchUndo = null;
+  return true;
+}
+export function manualGains(group) {
+  const values=group.batch?.manualXP;
+  if(!Array.isArray(values)||values.length!==30)return null;
+  const gains=values.map((raw,i)=>{
+    if(!group.students[i].present)return 0;
+    if(raw==='')return 0;
+    if(typeof raw!=='string'||!/^\d+$/.test(raw))return NaN;
+    const n=Number(raw);return n<=MAX_MANUAL_XP&&group.students[i].xp+n<=100000000?n:NaN;
+  });
+  return gains.every(Number.isSafeInteger)?gains:null;
+}
+function recordAward(group) {
+  const b=group.batch;
+  group.awardHistory=[...(group.awardHistory||[]),{round:b.number,mode:b.awardMode,gains:[...b.gains],undone:false}].slice(-100);
+}
+export function awardManual(group) {
+  const b=group.batch,gains=manualGains(group);
+  if(!b||b.phase==='awarded'||!gains||!b.manualXP.some(raw=>raw!==''))return false;
+  group.batchUndo={batch:structuredClone(b),students:structuredClone(group.students),skills:structuredClone(group.skills||{})};
+  group.undo=null;
+  gains.forEach((n,i)=>{group.students[i].xp+=n;});
+  b.gains=gains;b.awardMode='manual';recordAward(group);b.phase='awarded';
+  return true;
 }
