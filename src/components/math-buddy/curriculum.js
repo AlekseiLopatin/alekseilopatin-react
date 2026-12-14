@@ -1,3 +1,4 @@
+import { unitQuestions } from './unit-practice';
 // Original templates informed by GoGet P5 chapters 1–12 and O-NET P6 2569.
 // All diagrams are typed data rendered by React; no imported HTML or SVG.
 export const curriculum = {
@@ -9,9 +10,11 @@ export const curriculum = {
   'decimal-rounding': { title: 'Round and estimate decimals', chapter: 5, skill: 'Decimal estimation' },
   'decimal-two-step': { title: 'Decimal shopping problems', chapter: 5, skill: 'Two-step decimals', onet: true },
   'percent-steps': { title: 'Successive percentages', chapter: 6, skill: 'Two-step percentages', onet: true },
-  'measure-length': { title: 'Length and conversions', chapter: 7, skill: 'Length conversions', onet: true },
-  'measure-mass': { title: 'Mass and conversions', chapter: 7, skill: 'Mass conversions', onet: true },
-  'volume-tank': { title: 'Volume and capacity', chapter: 8, skill: 'Cuboid capacity', onet: true },
+  'measure-length': { title: 'Length Conversion', chapter: 7, skill: 'Length conversions', onet: true },
+  'measure-mass': { title: 'Mass Conversion', chapter: 7, skill: 'Mass conversions', onet: true },
+  'measure-volume': { title: 'Volume Conversion', chapter: 8, skill: 'Volume conversions' },
+  'measure-mixed': { title: 'Mixed Unit Conversion', skill: 'Unit conversions' },
+  'volume-tank': { title: 'Volume and capacity (word problems)', chapter: 8, skill: 'Cuboid capacity', onet: true },
   'geometry-angles': { title: 'Lines and angles', chapter: 9, skill: 'Angles on a straight line' },
   'geometry-shapes': { title: 'Quadrilateral properties', chapter: 10, skill: 'Quadrilateral classification', onet: true },
   'geometry-prisms': { title: 'Prisms and their properties', chapter: 10, skill: 'Prism properties' },
@@ -92,12 +95,7 @@ export function createQuestion(topic, difficulty = 'easy', random = Math.random)
     return make(`A farm harvests ${total} kg of rice. ${first}% is damaged. The farmer keeps ${second}% of the undamaged rice.${level === 3 ? ' How many kilograms can be sold?' : ' How many kilograms does the farmer keep?'}`, `${level === 3 ? left - kept : kept} kg`,
       `Undamaged: ${total} × ${100 - first}/100 = ${left} kg. Kept: ${left} × ${second}/100 = ${kept} kg.${level === 3 ? ` Sold: ${left} − ${kept} = ${left - kept} kg.` : ''} Apply the second percentage to the remainder.`, { total, first, second, sold: level === 3 });
   }
-  if (topic === 'measure-length' || topic === 'measure-mass') {
-    const major = int(2, 8), minor = int(1, 9) * 50, count = advanced ? int(2, 5) : 1, amount = major * 1000 + minor;
-    const isMass = topic === 'measure-mass', small = isMass ? 'g' : 'm', big = isMass ? 'kg' : 'km';
-    return make(`${isMass ? 'One bag weighs' : 'One lap is'} ${major} ${big} ${minor} ${small}. ${count === 1 ? `Express this in ${big}.` : `Find the total for ${count} ${isMass ? 'bags' : 'laps'}, in ${big}.`}`, `${amount * count / 1000} ${big}`,
-      `Convert to ${small}: ${major} × 1000 + ${minor} = ${amount}. ${count > 1 ? `Multiply by ${count}: ${amount * count}. ` : ''}Divide by 1000: ${amount * count / 1000} ${big}.`, { amount, count });
-  }
+  if (topic.startsWith('measure-')) return unitQuestions(topic,difficulty,1,random)[0];
   if (topic === 'volume-tank' || topic === 'onet-composite') {
     const a = int(2, 6) * 10, b = int(2, 5) * 10, h = int(2, 5) * 10, gap = 10, composite = topic === 'onet-composite';
     const result = composite ? a * b * h + a * b * 10 : a * b * (advanced ? h - gap : h) / 1000;

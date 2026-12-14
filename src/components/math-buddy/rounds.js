@@ -1,3 +1,4 @@
+import { unitQuestions } from './unit-practice';
 import engine from './engine';
 import heroes from './heroes';
 import { withChoices } from './curriculum';
@@ -6,8 +7,13 @@ import * as conversions from './conversions';
 export const statuses = ['unmarked', 'correct', 'attempt', 'none'];
 export function createBatch(students, topic, difficulty, format = 'written', number = 1, count = 10) {
   if (![5,10].includes(count)) throw new Error('Invalid batch size');
+  const units = topic.startsWith('measure-') ? unitQuestions(topic,difficulty,count) : null;
   const questions = [], seen = new Set();
   for (let i = 0; i < count; i++) {
+    if (units) {
+      questions.push(format === 'choice' ? withChoices(units[i]) : units[i]);
+      continue;
+    }
     let q;
     for (let tries = 0; tries < 30; tries++) {
       q = topic === 'conversion-mixed' ? conversions.createQuestion(topic,difficulty,Math.random,i%2?'reverse':'forward') : engine.createQuestion(topic, difficulty);
